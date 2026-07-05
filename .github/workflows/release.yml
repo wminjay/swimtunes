@@ -43,7 +43,7 @@ jobs:
           pip install fastapi "uvicorn[standard]" pyinstaller "musicdl==2.12.5"
           pyinstaller --onedir --name swimtunes-backend \
             --collect-all musicdl \
-            --add-data "web:static" \
+            --add-data "$GITHUB_WORKSPACE/web:static" \
             --distpath dist --workpath build --specpath build \
             backend/server.py
 
