@@ -66,10 +66,12 @@ jobs:
 
             下载 `SwimTunes_*.dmg`,拖入「应用程序」。
 
-            首次打开若提示「打不开 / 来自身份不明的开发者」,右键点 App →
-            「打开」，或在终端运行:
-            `xattr -cr /Applications/SwimTunes.app`
-            （本 DMG 为 ad-hoc 签名，未做 Apple 公证。）
+            首次打开会提示「Apple 无法验证…」（ad-hoc 签名、未公证）。**必做一次**:
+
+            - 终端:`xattr -dr com.apple.quarantine /Applications/SwimTunes.app`
+            - 或:双击一次 → 系统设置 → 隐私与安全性 → 「仍要打开」
+
+            （macOS 15 起「右键→打开」已失效,请用上面两种方式之一。）
 
       - name: Upload DMG as workflow artifact
         uses: actions/upload-artifact@v4

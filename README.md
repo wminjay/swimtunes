@@ -12,12 +12,20 @@
 从 [Releases](../../releases) 下载最新的 `SwimTunes_*.dmg`(Apple Silicon /
 arm64),打开后把 SwimTunes 拖进「应用程序」。
 
-首次打开若提示「打不开 / 来自身份不明的开发者」——因为 DMG 是 ad-hoc 签名、
-未做 Apple 公证——**右键点 App →「打开」** 一次即可;或在终端运行:
+首次打开会提示 **「Apple 无法验证…是否包含恶意软件」**——因为 DMG 是 ad-hoc
+签名、未做 Apple 公证(需要 $99/年的 Apple 开发者账号)。**这一步必做一次**,
+二选一:
 
-```sh
-xattr -cr /Applications/SwimTunes.app
-```
+- **终端(最快)**:
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/SwimTunes.app
+  ```
+  之后正常双击打开。
+
+- **系统设置**:先双击一次(会被拦),然后打开
+  **系统设置 → 隐私与安全性**,滑到底会看到「已阻止 SwimTunes…」,点
+  **「仍要打开」** 并验证。
+  （macOS 15 Sequoia 起,旧的「右键→打开」已失效,必须走这里或用上面的终端命令。）
 
 ## 发布(维护者)
 
