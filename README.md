@@ -1,0 +1,95 @@
+# SwimTunes 🏊
+
+给 Shokz OpenSwim Pro 2 装歌的 Mac 应用:搜索 → 试听 → USB 导入。
+
+双击 `SwimTunes.app` 即用:窗口打开后搜歌、点「试听」立即播放、插上耳机
+(USB 挂载为 `SWIM PRO 2`)后一键「导入耳机」,右侧管理耳机曲库。
+
+> 仅供个人学习与自用,请勿分发下载所得的音乐。
+
+## 安装
+
+从 [Releases](../../releases) 下载最新的 `SwimTunes_*.dmg`(Apple Silicon /
+arm64),打开后把 SwimTunes 拖进「应用程序」。
+
+首次打开若提示「打不开 / 来自身份不明的开发者」——因为 DMG 是 ad-hoc 签名、
+未做 Apple 公证——**右键点 App →「打开」** 一次即可;或在终端运行:
+
+```sh
+xattr -cr /Applications/SwimTunes.app
+```
+
+## 发布(维护者)
+
+打一个版本 tag 即自动构建 DMG 并挂到 Release:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+GitHub Actions(`.github/workflows/release.yml`,macos-14 runner)会冻结
+Python 后端、用 Tauri 打出 DMG、上传到对应 Release。也可在 Actions 页手动触发。
+
+## 架构
+
+```
+SwimTunes.app
+├── Tauri 壳(Rust, ~10MB):窗口 + 生命周期管理
+├── sidecar:PyInstaller 冻结的 FastAPI 后端(内含 musicdl)
+└── web/:单文件前端(壳内 WebView 加载 http://127.0.0.1:8329)
+```
+
+- `backend/server.py` — FastAPI:搜索/下载(musicdl)、USB 设备检测、
+  qqmusic/ 导入与曲库管理、弹出
+- `web/index.html` — 全部 UI(零依赖单文件,明暗自适应)
+- `web-shell/` — 壳的启动页(轮询后端就绪后跳转)
+- `src-tauri/` — 壳工程;sidecar 声明在 `tauri.conf.json` 的 `externalBin`
+- `design/` — 设计系统组件(与 claude.ai/design 的 SwimTunes 项目同步)
+
+## 构建
+
+依赖:Rust(cargo)、`@tauri-apps/cli`(npm -g)、python3、
+musicdl 检出(默认 `/Volumes/MBP-Dev/Projects/musicdl`,可用 `MUSICDL_PROJECT` 覆盖)。
+
+```sh
+./scripts/build.sh
+# 产物: src-tauri/target/release/bundle/macos/SwimTunes.app
+```
+
+开发模式(不打包):
+
+```sh
+.venv/bin/python backend/server.py   # 后端 + UI 于 http://127.0.0.1:8329
+```
+
+## VIP cookies(下载完整歌曲;无则为 60 秒试听版)
+
+- 文件:`~/.config/shokzctl/qq_cookies.txt`,或环境变量 `QQ_MUSIC_COOKIES`
+- 规划中:app 内扫码登录 QQ 音乐,自动收取会话(WKWebView cookie store)
+
+## 已知边界
+
+- 上传目录必须是耳机的 `qqmusic/`(2026-07-03 实机验证:根目录的文件
+  不会进曲库;`qqmusic/` 内的文件 MP3 模式直接可播)
+- Wi-Fi 无线导入路径在 macOS 上被固件拒绝(详见 openswim-pro2-capture
+  仓库的 CURRENT_STATUS.md),因此本应用走 USB。
+
+## 排障记录
+
+- **启动页一直卡在"首次启动较慢",后端其实正常**:Tauri 启动页在
+  `tauri://` 源,fetch 后端 `http://127.0.0.1:8329` 属跨源,后端必须发
+  CORS 头(`server.py` 已加 `CORSMiddleware allow_origins=["*"]`,仅本机安全),
+  否则浏览器挡住响应、启动页永不跳转。**验证时务必看 app 窗口本身是否跳转,
+  不能只用 curl 直连后端**(curl 不受 CORS 限制,会造成"看起来好了"的假象)。
+- **首次启动慢/"启动超时"**:未签名的 170MB bundle 首次打开会被 Gatekeeper
+  逐文件扫描。`build.sh` 结尾做深度 ad-hoc 签名后冷启动降到约 8 秒;启动页
+  等待上限放宽到 180 秒并显示已等待秒数。
+- **退出残留后端**:壳退出时 `kill+wait` sidecar,后端另有孤儿看门狗
+  (父进程变 launchd 即自杀),两道保险。
+- **删除/退出没反应**:Tauri 的 WKWebView 里原生 `window.confirm()` 是 no-op
+  (直接返回 false),所以 `if(!confirm())return` 会静默跳过操作。改用页面内
+  自定义确认弹窗(`confirmDialog`),不要用原生 confirm/alert/prompt。
+- **QQ 登录 / 调用 Rust 命令 "not allowed by ACL"**:主窗口若跳转到远程源
+  (http://127.0.0.1:8329),app 自定义命令会被 ACL 拦。改为让主窗口从本地
+  `tauri://`(frontendDist=../web)加载 UI,再用 fetch 调后端(CORS 已开),
+  本地源才有完整 IPC。

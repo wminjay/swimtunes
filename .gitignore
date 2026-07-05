@@ -1,0 +1,11 @@
+dist/
+build/
+src-tauri/target/
+src-tauri/binaries/
+src-tauri/gen/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+app-icon.png
+web-shell/

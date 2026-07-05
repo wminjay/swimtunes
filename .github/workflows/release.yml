@@ -1,0 +1,78 @@
+name: Release
+
+# Build SwimTunes.dmg on every version tag (v*) and attach it to the release.
+# Also runnable manually from the Actions tab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-dmg:
+    runs-on: macos-14 # Apple Silicon runner → arm64 build
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+
+      - name: Freeze Python backend
+        # musicdl is pinned to the version developed against; PyInstaller's
+        # --collect-all picks it up from site-packages (no local checkout).
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi "uvicorn[standard]" pyinstaller "musicdl==2.12.5"
+          pyinstaller --onedir --name swimtunes-backend \
+            --collect-all musicdl \
+            --add-data "web:static" \
+            --distpath dist --workpath build --specpath build \
+            backend/server.py
+
+      - name: Build Tauri app + DMG
+        run: |
+          npm install -g @tauri-apps/cli
+          tauri build
+
+      - name: List artifacts
+        run: find src-tauri/target/release/bundle -maxdepth 2 -name "*.dmg" -o -name "*.app" | sort
+
+      - name: Upload DMG to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: src-tauri/target/release/bundle/dmg/*.dmg
+          fail_on_unmatched_files: true
+          body: |
+            ## SwimTunes ${{ github.ref_name }}
+
+            下载 `SwimTunes_*.dmg`,拖入「应用程序」。
+
+            首次打开若提示「打不开 / 来自身份不明的开发者」,右键点 App →
+            「打开」，或在终端运行:
+            `xattr -cr /Applications/SwimTunes.app`
+            （本 DMG 为 ad-hoc 签名，未做 Apple 公证。）
+
+      - name: Upload DMG as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwimTunes-dmg
+          path: src-tauri/target/release/bundle/dmg/*.dmg

@@ -1,0 +1,64 @@
+<!-- @dsCard group="Screens" -->
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>主界面</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1c1e21; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #0e7490; --accent-ink: #ffffff;
+    --ok: #059669; --warn: #d97706; --danger: #dc2626;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101214; --card: #1a1d21; --ink: #e8eaed; --muted: #9aa0a6;
+      --line: #2a2e33; --accent: #22b8d4; --accent-ink: #06282e;
+      --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+      --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink);
+    font: 15px/1.55 -apple-system,"PingFang SC","Hiragino Sans GB",sans-serif; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 20px; border-top:1px solid var(--line); }
+  .row:first-child { border-top:none; }
+  .row .meta { flex:1; min-width:0; }
+  .row .t { font-weight:550; }
+  .row .s { font-size:13px; color:var(--muted); }
+  .badge { font-size:11px; padding:2px 8px; border-radius:6px; background:color-mix(in srgb,var(--muted) 14%,transparent); color:var(--muted); }
+  .badge.ok { background:color-mix(in srgb,var(--ok) 15%,transparent); color:var(--ok); }
+  .badge.warn { background:color-mix(in srgb,var(--warn) 15%,transparent); color:var(--warn); }
+  .btn { border:1px solid var(--line); background:transparent; color:var(--ink); padding:6px 14px; border-radius:10px; font-size:13px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+  .btn.danger:hover { border-color:var(--danger); color:var(--danger); }
+  .btn:disabled { opacity:.45; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; font-size:13px; background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow); }
+  .pill .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .pill.on .dot { background:var(--ok); box-shadow:0 0 6px var(--ok); }
+</style></head>
+<body>
+<div style="max-width:880px;margin:0 auto">
+  <header style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+    <h1 style="font-size:22px;margin:0">🏊 泳池曲库<span style="opacity:.55;font-weight:400;font-size:15px;margin-left:8px">SwimTunes</span></h1>
+    <span class="pill on" style="margin-left:auto"><span class="dot"></span>已连接 · 剩余 56.6 MB</span>
+  </header>
+  <div style="display:flex;gap:10px;margin-bottom:22px">
+    <input style="flex:1;padding:13px 18px;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)" value="周杰伦 七里香">
+    <button style="padding:0 26px;border:none;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:600">搜索</button>
+  </div>
+  <div class="card" style="margin-bottom:22px">
+    <h2 style="font-size:13px;font-weight:600;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin:0;padding:14px 20px 10px">搜索结果</h2>
+    <div class="row"><div class="meta"><div class="t">七里香</div><div class="s">周杰伦 · 七里香</div></div><span class="badge">00:04:24</span><span class="badge">MP3</span><button class="btn">试听</button><button class="btn primary">导入耳机</button></div>
+    <div class="row"><div class="meta"><div class="t">七里香</div><div class="s">周杰伦 · 2004 无与伦比演唱会</div></div><span class="badge">00:05:02</span><span class="badge">FLAC</span><button class="btn">试听</button><button class="btn primary">导入耳机</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+    <div class="card">
+      <h2 style="font-size:13px;font-weight:600;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin:0;padding:14px 20px 10px">本地已下载</h2>
+      <div class="row"><div class="meta"><div class="t">七里香 - 周杰伦.mp3</div><div class="s">1.0 MB</div></div><button class="btn">播放</button><button class="btn primary">导入</button></div>
+    </div>
+    <div class="card">
+      <h2 style="font-size:13px;font-weight:600;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin:0;padding:14px 20px 10px">耳机曲库 · 20 首</h2>
+      <div class="row"><div class="meta"><div class="t">feng2.flac</div><div class="s">29.3 MB</div></div><button class="btn danger">删除</button></div>
+    </div>
+  </div>
+</div></body></html>

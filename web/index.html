@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenSwim 泳池曲库</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏊</text></svg>">
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1c1e21; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #0e7490; --accent-ink: #ffffff;
+    --ok: #059669; --warn: #d97706; --danger: #dc2626;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101214; --card: #1a1d21; --ink: #e8eaed; --muted: #9aa0a6;
+      --line: #2a2e33; --accent: #22b8d4; --accent-ink: #06282e;
+      --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+      --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    padding-bottom: 84px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 20px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: .5px; }
+  header h1 span { opacity: .55; font-weight: 400; font-size: 15px; margin-left: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px; font-size: 13px;
+    background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+    transition: all .3s; white-space: nowrap;
+  }
+  #vipPill.on { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); transition: background .3s; }
+  .pill.on .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .pill button { border: none; background: none; color: var(--accent); cursor: pointer; font-size: 13px; padding: 0; font-weight: 600; }
+  .pill button:disabled { color: var(--muted); cursor: default; }
+
+  .searchbar {
+    display: flex; gap: 10px; margin-bottom: 22px;
+  }
+  .searchbar input {
+    flex: 1; padding: 13px 18px; font-size: 16px; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    outline: none; box-shadow: var(--shadow); transition: border .2s;
+  }
+  .searchbar input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .art {
+    width: 40px; height: 40px; border-radius: 50%; flex: none; font-size: 17px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, var(--card)), color-mix(in srgb, var(--accent) 70%, var(--card)));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .row.playing { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .row.playing .t { color: var(--accent); }
+  .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; margin-right: 7px; }
+  .eq i { width: 3px; background: var(--accent); border-radius: 1px; animation: eqb 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: .2s; } .eq i:nth-child(3) { animation-delay: .4s; }
+  @keyframes eqb { 0%, 100% { height: 4px; } 50% { height: 12px; } }
+  .storage { padding: 6px 20px 16px; }
+  .storage-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 9px; }
+  .capbar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 16%, transparent); }
+  .capbar div { height: 100%; min-width: 6px; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, #7fe3f2), var(--accent)); transition: width .4s; }
+  .searchbar button {
+    padding: 0 26px; font-size: 15px; border: none; border-radius: 14px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); font-weight: 600;
+    box-shadow: var(--shadow); transition: transform .1s, opacity .2s;
+  }
+  .searchbar button:active { transform: scale(.97); }
+  .searchbar button:disabled { opacity: .5; cursor: default; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); overflow: hidden; margin-bottom: 22px;
+  }
+  .card h2 {
+    font-size: 13px; font-weight: 600; letter-spacing: 1px; color: var(--muted);
+    text-transform: uppercase; margin: 0; padding: 14px 20px 10px;
+  }
+  .row {
+    display: flex; align-items: center; gap: 12px; padding: 11px 20px;
+    border-top: 1px solid var(--line);
+  }
+  .row:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+  .row .meta { flex: 1; min-width: 0; }
+  .row .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .s { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
+    background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted);
+  }
+  .badge.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+  .badge.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+  .btn {
+    border: 1px solid var(--line); background: transparent; color: var(--ink);
+    padding: 6px 14px; border-radius: 10px; font-size: 13px; cursor: pointer;
+    transition: all .15s; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 80%, #7fe3f2), var(--accent));
+    border-color: transparent; color: var(--accent-ink); font-weight: 600;
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+  .btn.busy { position: relative; color: transparent !important; pointer-events: none; }
+  .btn.busy::after {
+    content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px;
+    border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  .btn.primary.busy::after { border-color: var(--accent-ink); border-top-color: transparent; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty { padding: 28px 20px; text-align: center; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  .searching { padding: 14px 20px 6px; font-size: 13px; color: var(--accent); border-top: 1px solid var(--line); }
+  .skel { background: linear-gradient(90deg, color-mix(in srgb, var(--muted) 12%, transparent) 25%, color-mix(in srgb, var(--muted) 22%, transparent) 37%, color-mix(in srgb, var(--muted) 12%, transparent) 63%); background-size: 400% 100%; animation: shimmer 1.3s ease-in-out infinite; border-radius: 8px; }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+  .skel.art { width: 40px; height: 40px; border-radius: 50%; }
+  .skel-t { height: 14px; width: 45%; margin-bottom: 7px; }
+  .skel-s { height: 11px; width: 28%; }
+
+  #player {
+    position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 10;
+    max-width: 848px; margin: 0 auto; border-radius: 16px;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--line); box-shadow: var(--shadow);
+    transform: translateY(130%); transition: transform .3s ease;
+  }
+  #player.show { transform: translateY(0); }
+  #player .inner { display: flex; align-items: center; gap: 14px; padding: 11px 18px; }
+  #player .t { font-size: 14px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; flex: none; }
+  .pp {
+    width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer; flex: none;
+    background: var(--accent); color: var(--accent-ink); font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .pp:active { transform: scale(.94); }
+  .ptime { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+  .ptrack { flex: 1; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 22%, transparent); cursor: pointer; position: relative; }
+  .ptrack .pfill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; background: var(--accent); width: 0; }
+  .ptrack .pknob { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); box-shadow: 0 1px 4px rgba(0,0,0,.25); opacity: 0; transition: opacity .15s; }
+  .ptrack:hover .pknob { opacity: 1; }
+  #player audio { display: none; }
+  #toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: var(--ink); color: var(--bg); padding: 10px 20px; border-radius: 12px;
+    font-size: 14px; box-shadow: var(--shadow); transition: transform .3s ease; z-index: 20;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .sub { font-size: 12px; color: var(--muted); padding: 0 20px 12px; margin-top: -4px; }
+  #boot {
+    position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  }
+  #boot .boot-logo { font-size: 52px; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  #boot .boot-hint { font-size: 13px; opacity: .75; }
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.35);
+    display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px);
+  }
+  .modal-mask.show { display: flex; }
+  .modal-box {
+    background: var(--card); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 16px; box-shadow: var(--shadow); padding: 22px 24px; max-width: 360px;
+    width: calc(100% - 48px);
+  }
+  #modalMsg { font-size: 15px; margin-bottom: 20px; line-height: 1.6; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="boot"><div class="boot-logo">🏊</div><div>正在启动…</div><div class="boot-hint" id="bootHint"></div></div>
+<div class="wrap">
+  <header>
+    <h1>🏊 泳池曲库<span>OpenSwim Pro 2</span></h1>
+    <div class="pill" id="vipPill" style="margin-left:auto"><span id="vipText">未登录</span><button id="vipBtn">登录</button></div>
+    <div class="pill" id="devicePill"><span class="dot"></span><span id="deviceText">检测耳机中…</span><button id="ejectBtn" style="display:none">弹出</button></div>
+  </header>
+
+  <div class="searchbar">
+    <input id="q" placeholder="搜索歌曲、歌手…" autofocus>
+    <button id="searchBtn">搜索</button>
+  </div>
+
+  <div class="card" id="resultsCard" style="display:none">
+    <h2>搜索结果</h2>
+    <div id="results"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>本地已下载</h2>
+      <div class="sub">试听即下载;耳机插上后可一键导入</div>
+      <div id="downloads"><div class="empty">还没有下载的歌</div></div>
+    </div>
+    <div class="card">
+      <h2>耳机曲库 <span id="libCount"></span></h2>
+      <div class="storage" id="storage" style="display:none">
+        <div class="storage-row"><span id="libUsed"></span><span id="libFree"></span></div>
+        <div class="capbar"><div id="capfill"></div></div>
+      </div>
+      <div class="sub" id="libHint">用 USB 线连接耳机后显示</div>
+      <div id="library"><div class="empty">耳机未连接</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="player"><div class="inner">
+  <button class="pp" id="ppBtn" aria-label="播放/暂停">▶</button>
+  <span class="t" id="playerTitle"></span>
+  <span class="ptime" id="curTime">0:00</span>
+  <div class="ptrack" id="ptrack"><div class="pfill" id="pfill"></div><div class="pknob" id="pknob"></div></div>
+  <span class="ptime" id="durTime">0:00</span>
+  <audio id="audio"></audio>
+</div></div>
+<div id="toast"></div>
+<div id="modal" class="modal-mask"><div class="modal-box">
+  <div id="modalMsg"></div>
+  <div class="modal-actions">
+    <button class="btn" id="modalCancel">取消</button>
+    <button class="btn danger-solid" id="modalOk">确定</button>
+  </div>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+// UI loads from the Tauri local origin (tauri://) so it keeps full IPC for the
+// login commands; it talks to the backend over http. In the browser dev server
+// the origin is already http, so use it directly.
+const BASE = location.protocol.startsWith("http") ? location.origin : "http://127.0.0.1:8329";
+const media = (u) => (u && u.startsWith("/") ? BASE + u : u);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtSize = (n) =>
+  n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB"
+  : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB"
+  : Math.round(n / 1024) + " KB";
+const fmtTime = (s) => {
+  if (!isFinite(s)) return "0:00";
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return m + ":" + String(sec).padStart(2, "0");
+};
+
+let toastTimer;
+// sticky=true keeps the toast up until the next toast() call (for in-progress
+// operations that take a few seconds, so the UI never looks frozen).
+function toast(msg, sticky) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  if (!sticky) toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+// Native confirm() is a no-op in the Tauri webview, so use an in-page modal.
+function confirmDialog(msg) {
+  return new Promise((resolve) => {
+    $("modalMsg").textContent = msg;
+    $("modal").classList.add("show");
+    const done = (val) => {
+      $("modal").classList.remove("show");
+      $("modalOk").onclick = $("modalCancel").onclick = null;
+      resolve(val);
+    };
+    $("modalOk").onclick = () => done(true);
+    $("modalCancel").onclick = () => done(false);
+  });
+}
+
+async function api(path, opts) {
+  const res = await fetch(BASE + path, opts);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch {}
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+function play(url, title, rowEl) {
+  $("playerTitle").textContent = title;
+  const audio = $("audio");
+  audio.src = media(url); audio.play();
+  $("player").classList.add("show");
+  document.querySelectorAll(".row.playing").forEach((r) => {
+    r.classList.remove("playing");
+    r.querySelector(".eq")?.remove();
+  });
+  if (rowEl) {
+    rowEl.classList.add("playing");
+    const eq = document.createElement("span");
+    eq.className = "eq"; eq.innerHTML = "<i></i><i></i><i></i>";
+    rowEl.querySelector(".t")?.prepend(eq);
+  }
+}
+
+// ---------- 自定义播放器 ----------
+(function setupPlayer() {
+  const audio = $("audio"), pp = $("ppBtn"), fill = $("pfill"), knob = $("pknob"), track = $("ptrack");
+  const setPct = (p) => { p = Math.max(0, Math.min(100, p)); fill.style.width = p + "%"; knob.style.left = p + "%"; };
+  pp.addEventListener("click", () => { audio.paused ? audio.play() : audio.pause(); });
+  audio.addEventListener("play", () => { pp.textContent = "❚❚"; });
+  audio.addEventListener("pause", () => { pp.textContent = "▶"; });
+  audio.addEventListener("loadedmetadata", () => { $("durTime").textContent = fmtTime(audio.duration); });
+  audio.addEventListener("timeupdate", () => {
+    $("curTime").textContent = fmtTime(audio.currentTime);
+    if (audio.duration) setPct(audio.currentTime / audio.duration * 100);
+  });
+  audio.addEventListener("ended", () => { setPct(0); pp.textContent = "▶"; });
+  track.addEventListener("click", (ev) => {
+    if (!audio.duration) return;
+    const r = track.getBoundingClientRect();
+    audio.currentTime = ((ev.clientX - r.left) / r.width) * audio.duration;
+  });
+})();
+
+// ---------- 状态轮询 ----------
+let deviceMounted = false;
+async function refreshStatus() {
+  try {
+    const st = await api("/api/status");
+    const on = st.device.mounted;
+    $("devicePill").classList.toggle("on", on);
+    $("ejectBtn").style.display = on ? "" : "none";
+    $("deviceText").textContent = on
+      ? `已连接 · 剩余 ${fmtSize(st.device.freeBytes)}`
+      : "耳机未连接(USB)";
+    if (on !== deviceMounted) { deviceMounted = on; refreshLibrary(); refreshDownloads(); renderResults(); }
+    setVip(st.vip);
+  } catch {}
+}
+
+// ---------- QQ 音乐登录 ----------
+const tauri = window.__TAURI__?.core;
+let loginPolling = false;
+function setVip(on) {
+  if (loginPolling) return; // 登录中,别覆盖提示
+  $("vipPill").classList.toggle("on", on);
+  $("vipText").textContent = on ? "已登录 QQ 音乐" : "未登录 · 仅 60 秒试听";
+  const btn = $("vipBtn");
+  btn.textContent = on ? "退出" : "登录";
+  btn.disabled = false;
+  btn.dataset.act = on ? "logout" : "login";
+}
+
+async function startLogin() {
+  if (!tauri) { toast("请在 SwimTunes 应用内登录(浏览器中不支持)"); return; }
+  loginPolling = true;
+  $("vipText").textContent = "请在弹出的窗口中扫码登录…";
+  $("vipBtn").textContent = "取消"; $("vipBtn").dataset.act = "cancel";
+  try {
+    await tauri.invoke("open_qq_login");
+  } catch (e) { loginPolling = false; setVip(false); toast("打开登录窗口失败:" + e); return; }
+
+  const deadline = Date.now() + 180000;
+  while (loginPolling && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 1500));
+    let cookies;
+    try { cookies = await tauri.invoke("check_qq_login"); }
+    catch { break; } // 窗口被关掉了
+    if (cookies) {
+      await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cookies }) });
+      loginPolling = false;
+      toast("登录成功,现在可以下载完整歌曲了");
+      refreshStatus();
+      return;
+    }
+  }
+  loginPolling = false;
+  try { await tauri.invoke("close_qq_login"); } catch {}
+  refreshStatus();
+}
+
+$("vipBtn").addEventListener("click", async () => {
+  const act = $("vipBtn").dataset.act;
+  if (act === "login") startLogin();
+  else if (act === "cancel") { loginPolling = false; try { await tauri.invoke("close_qq_login"); } catch {} refreshStatus(); }
+  else if (act === "logout") {
+    if (!await confirmDialog("退出 QQ 音乐登录?退出后只能下载 60 秒试听版。")) return;
+    await api("/api/logout", { method: "POST" });
+    toast("已退出登录"); refreshStatus();
+  }
+});
+
+// ---------- 搜索 ----------
+async function doSearch() {
+  const q = $("q").value.trim();
+  if (!q) return;
+  const btn = $("searchBtn"); btn.disabled = true; btn.textContent = "搜索中…";
+  showSearchLoading(q);
+  try {
+    const data = await api("/api/search?q=" + encodeURIComponent(q));
+    lastResults = data.results;
+    renderResults();
+  } catch (e) { $("results").innerHTML = '<div class="empty">搜索失败:' + esc(e.message) + '</div>'; }
+  btn.disabled = false; btn.textContent = "搜索";
+}
+
+function showSearchLoading(q) {
+  $("resultsCard").style.display = "";
+  const skel = Array.from({ length: 4 }, () => `
+    <div class="row">
+      <div class="art skel"></div>
+      <div class="meta"><div class="skel skel-t"></div><div class="skel skel-s"></div></div>
+    </div>`).join("");
+  $("results").innerHTML =
+    `<div class="searching">正在搜索「${esc(q)}」,匹配可下载音源中…</div>` + skel;
+}
+
+let lastResults = null;
+function renderResults() {
+  if (lastResults === null) return;
+  $("resultsCard").style.display = "";
+  const box = $("results");
+  if (!lastResults.length) { box.innerHTML = '<div class="empty">没有可下载的结果,换个关键词试试</div>'; return; }
+  // When no headphones are plugged in, the primary action is just "下载"
+  // (to local); it becomes "导入耳机" once a device is connected.
+  const primaryLabel = deviceMounted ? "导入耳机" : "下载";
+  box.innerHTML = lastResults.map((r) => `
+    <div class="row" data-id="${r.id}">
+      <div class="art">🎧</div>
+      <div class="meta">
+        <div class="t">${esc(r.title)}</div>
+        <div class="s">${esc(r.singers)}${r.album ? " · " + esc(r.album) : ""}</div>
+      </div>
+      ${r.duration ? `<span class="badge">${esc(r.duration)}</span>` : ""}
+      ${r.ext ? `<span class="badge">${esc(r.ext.toUpperCase())}</span>` : ""}
+      ${r.imported ? '<span class="badge ok">已在耳机</span>' : ""}
+      <button class="btn" data-act="preview">试听</button>
+      <button class="btn primary" data-act="import">${primaryLabel}</button>
+    </div>`).join("");
+}
+
+async function fetchSong(id, btn) {
+  btn.classList.add("busy");
+  try {
+    return await api("/api/fetch", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({id}),
+    });
+  } finally { btn.classList.remove("busy"); }
+}
+
+$("results").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button"); if (!btn) return;
+  const row = ev.target.closest(".row"); const id = row.dataset.id;
+  const title = row.querySelector(".t").textContent;
+  try {
+    if (btn.dataset.act === "preview") {
+      const f = await fetchSong(id, btn);
+      play(f.url, title + (f.probablyPreview ? "(60 秒试听版)" : ""), row);
+      if (f.probablyPreview) toast("这是 60 秒试听版——配置 VIP cookies 可下完整歌曲");
+      refreshDownloads();
+    } else if (btn.dataset.act === "import") {
+      const f = await fetchSong(id, btn);
+      if (!deviceMounted) { toast("已下载。耳机还没插 USB,插上后在左下角一键导入"); refreshDownloads(); return; }
+      btn.classList.add("busy");
+      try { await api("/api/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: f.name})}); }
+      finally { btn.classList.remove("busy"); }
+      toast("已导入耳机:" + f.name);
+      refreshDownloads(); refreshLibrary();
+    }
+  } catch (e) { toast("失败:" + e.message); }
+});
+
+// ---------- 本地已下载 ----------
+async function refreshDownloads() {
+  try {
+    const data = await api("/api/downloads");
+    const box = $("downloads");
+    if (!data.files.length) { box.innerHTML = '<div class="empty">还没有下载的歌</div>'; return; }
+    box.innerHTML = data.files.map((f) => `
+      <div class="row" data-name="${esc(f.name)}" data-url="${f.url}">
+        <div class="meta"><div class="t">${esc(f.name)}</div><div class="s">${fmtSize(f.size)}</div></div>
+        ${f.imported ? '<span class="badge ok">已在耳机</span>' : ""}
+        <button class="btn" data-act="play">播放</button>
+        ${!f.imported ? `<button class="btn primary" data-act="import" ${deviceMounted ? "" : "disabled"}>导入</button>` : ""}
+        <button class="btn danger" data-act="del" title="从本地删除">删除</button>
+      </div>`).join("");
+  } catch {}
+}
+
+$("downloads").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button"); if (!btn) return;
+  const row = ev.target.closest(".row");
+  const name = row.dataset.name;
+  try {
+    if (btn.dataset.act === "play") play(row.dataset.url, name, row);
+    else if (btn.dataset.act === "import") {
+      btn.classList.add("busy");
+      try { await api("/api/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})}); }
+      finally { btn.classList.remove("busy"); }
+      toast("已导入耳机:" + name);
+      refreshDownloads(); refreshLibrary();
+    } else if (btn.dataset.act === "del") {
+      if (!await confirmDialog(`从本地删除「${name}」?`)) return;
+      await api("/api/downloads?name=" + encodeURIComponent(name), { method: "DELETE" });
+      toast("已删除:" + name);
+      refreshDownloads();
+    }
+  } catch (e) { toast("失败:" + e.message); }
+});
+
+// ---------- 耳机曲库 ----------
+async function refreshLibrary() {
+  try {
+    const data = await api("/api/library");
+    const box = $("library");
+    if (!data.mounted) {
+      $("libCount").textContent = "";
+      $("libHint").style.display = "";
+      $("storage").style.display = "none";
+      box.innerHTML = '<div class="empty">耳机未连接</div>';
+      return;
+    }
+    $("libCount").textContent = `· ${data.tracks.length} 首`;
+    $("libHint").style.display = "none";
+    $("storage").style.display = "";
+    const used = data.totalBytes - data.freeBytes;
+    $("libUsed").textContent = `已用 ${fmtSize(used)}`;
+    $("libFree").textContent = `剩余 ${fmtSize(data.freeBytes)}`;
+    $("capfill").style.width = Math.max(2, Math.round(used * 100 / data.totalBytes)) + "%";
+    box.innerHTML = data.tracks.length ? data.tracks.map((t) => `
+      <div class="row" data-name="${esc(t.name)}">
+        <div class="meta"><div class="t">${esc(t.name)}</div><div class="s">${fmtSize(t.size)}</div></div>
+        <button class="btn danger" data-act="del">删除</button>
+      </div>`).join("") : '<div class="empty">耳机里还没有歌</div>';
+  } catch {}
+}
+
+$("library").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button"); if (!btn || btn.dataset.act !== "del") return;
+  const name = ev.target.closest(".row").dataset.name;
+  if (!await confirmDialog(`确定从耳机删除「${name}」?`)) return;
+  btn.classList.add("busy");
+  try {
+    await api("/api/library?name=" + encodeURIComponent(name), {method: "DELETE"});
+    toast("已删除:" + name);
+    refreshLibrary(); refreshDownloads();
+  } catch (e) { toast("失败:" + e.message); }
+  finally { btn.classList.remove("busy"); }
+});
+
+$("ejectBtn").addEventListener("click", async () => {
+  const btn = $("ejectBtn");
+  btn.disabled = true; btn.textContent = "弹出中…";
+  toast("正在弹出耳机,请稍候…", true);
+  try { await api("/api/eject", {method: "POST"}); toast("已弹出,可以拔线了"); }
+  catch (e) { toast("失败:" + e.message); }
+  finally { btn.disabled = false; btn.textContent = "弹出"; }
+});
+
+$("searchBtn").addEventListener("click", doSearch);
+// isComposing / keyCode 229 = the Enter is confirming an IME composition
+// (e.g. picking a candidate), not submitting the search.
+$("q").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) doSearch();
+});
+
+// Wait for the backend (cold start scans the app bundle and can take a while)
+// before revealing the UI, then start the normal polling.
+async function boot() {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 180000) {
+    try {
+      const r = await fetch(BASE + "/api/status", { cache: "no-store" });
+      if (r.ok) {
+        $("boot").remove();
+        refreshStatus(); refreshDownloads(); refreshLibrary();
+        setInterval(refreshStatus, 4000);
+        return;
+      }
+    } catch {}
+    const s = Math.round((Date.now() - t0) / 1000);
+    if (s > 8) $("bootHint").textContent = `首次启动较慢,请稍候… 已等待 ${s} 秒`;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  $("bootHint").textContent = "启动似乎卡住了,请退出后重新打开。";
+}
+boot();
+</script>
+</body>
+</html>

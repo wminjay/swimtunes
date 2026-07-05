@@ -1,0 +1,47 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>按钮</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1c1e21; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #0e7490; --accent-ink: #ffffff;
+    --ok: #059669; --warn: #d97706; --danger: #dc2626;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101214; --card: #1a1d21; --ink: #e8eaed; --muted: #9aa0a6;
+      --line: #2a2e33; --accent: #22b8d4; --accent-ink: #06282e;
+      --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+      --shadow: 0 1px 3px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink);
+    font: 15px/1.55 -apple-system,"PingFang SC","Hiragino Sans GB",sans-serif; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); overflow:hidden; }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 20px; border-top:1px solid var(--line); }
+  .row:first-child { border-top:none; }
+  .row .meta { flex:1; min-width:0; }
+  .row .t { font-weight:550; }
+  .row .s { font-size:13px; color:var(--muted); }
+  .badge { font-size:11px; padding:2px 8px; border-radius:6px; background:color-mix(in srgb,var(--muted) 14%,transparent); color:var(--muted); }
+  .badge.ok { background:color-mix(in srgb,var(--ok) 15%,transparent); color:var(--ok); }
+  .badge.warn { background:color-mix(in srgb,var(--warn) 15%,transparent); color:var(--warn); }
+  .btn { border:1px solid var(--line); background:transparent; color:var(--ink); padding:6px 14px; border-radius:10px; font-size:13px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+  .btn.danger:hover { border-color:var(--danger); color:var(--danger); }
+  .btn:disabled { opacity:.45; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; font-size:13px; background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow); }
+  .pill .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .pill.on .dot { background:var(--ok); box-shadow:0 0 6px var(--ok); }
+</style></head>
+<body>
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  <button class="btn">试听</button>
+  <button class="btn primary">导入耳机</button>
+  <button class="btn danger">删除</button>
+  <button class="btn" disabled>导入(未连接)</button>
+  <button class="btn primary" style="position:relative;color:transparent"><span style="position:absolute;inset:0;margin:auto;width:14px;height:14px;border:2px solid var(--accent-ink);border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite"></span>下载中</button>
+</div>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style></body></html>
