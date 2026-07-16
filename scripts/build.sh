@@ -11,9 +11,17 @@ musicdl="${MUSICDL_PROJECT:-/Volumes/MBP-Dev/Projects/musicdl}"
 if [[ ! -x "$venv/bin/pyinstaller" ]]; then
   echo "creating build venv ..."
   python3 -m venv --system-site-packages "$venv"
-  "$venv/bin/pip" install --quiet fastapi "uvicorn[standard]" pyinstaller
+  "$venv/bin/pip" install --quiet fastapi "uvicorn[standard]" pyinstaller "av>=17,<18" "requests>=2.32,<3"
   [[ -f "$musicdl/requirements.txt" ]] && "$venv/bin/pip" install --quiet -r "$musicdl/requirements.txt"
 fi
+
+# Audio conversion and QQ session validation are direct app features. Keep
+# their libraries explicit instead of relying only on musicdl's dependencies.
+"$venv/bin/python" -c 'import av, requests' 2>/dev/null || \
+  "$venv/bin/pip" install --quiet "av>=17,<18" "requests>=2.32,<3"
+
+echo "testing audio conversion ..."
+PATH=/usr/bin:/bin:/usr/sbin:/sbin "$venv/bin/python" -m unittest discover -s tests
 
 echo "freezing backend (onedir: fast startup, no per-launch unpack) ..."
 rm -rf dist/swimtunes-backend

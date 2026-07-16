@@ -37,6 +37,8 @@
     transition: all .3s; white-space: nowrap;
   }
   #vipPill.on { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  #vipPill.expired { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); }
+  #vipPill.expired #vipText { color: var(--warn); }
   .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); transition: background .3s; }
   .pill.on .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
   .pill button { border: none; background: none; color: var(--accent); cursor: pointer; font-size: 13px; padding: 0; font-weight: 600; }
@@ -126,6 +128,44 @@
   .skel-t { height: 14px; width: 45%; margin-bottom: 7px; }
   .skel-s { height: 11px; width: 28%; }
 
+  .training-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    padding: 16px 20px 10px;
+  }
+  .training-head h2 { padding: 0; margin-bottom: 3px; }
+  .training-intro { color: var(--ink); font-size: 14px; }
+  .training-tabs { display: flex; gap: 8px; padding: 0 20px 14px; overflow-x: auto; }
+  .training-tab {
+    flex: none; border: 1px solid var(--line); background: transparent; color: var(--muted);
+    border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  .training-tab:hover { border-color: var(--accent); color: var(--accent); }
+  .training-tab.active {
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600;
+  }
+  .training-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    padding: 0 14px 14px;
+  }
+  .training-track {
+    min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 13px;
+    background: color-mix(in srgb, var(--accent) 3%, var(--card));
+  }
+  .training-track-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .training-mode {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 28px;
+    padding: 0 8px; border-radius: 9px; background: var(--accent); color: var(--accent-ink);
+    font-size: 12px; font-weight: 750; letter-spacing: .4px;
+  }
+  .training-title { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .training-artist { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .training-use { min-height: 38px; margin: 9px 0 12px; font-size: 12px; color: var(--muted); }
+  .training-track .btn { width: 100%; }
+  .training-notice {
+    padding: 11px 20px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px;
+  }
+
   #player {
     position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 10;
     max-width: 848px; margin: 0 auto; border-radius: 16px;
@@ -157,7 +197,10 @@
   }
   #toast.show { transform: translateX(-50%) translateY(0); }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) {
+    .grid, .training-grid { grid-template-columns: 1fr; }
+    .training-use { min-height: auto; }
+  }
   .sub { font-size: 12px; color: var(--muted); padding: 0 20px 12px; margin-top: -4px; }
   #boot {
     position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--muted);
@@ -193,6 +236,24 @@
   <div class="searchbar">
     <input id="q" placeholder="搜索歌曲、歌手…" autofocus>
     <button id="searchBtn">搜索</button>
+  </div>
+
+  <div class="card" id="trainingCard">
+    <div class="training-head">
+      <div>
+        <h2>节奏训练</h2>
+        <div class="training-intro">按腿频挑歌，点一下搜索可用音源</div>
+      </div>
+      <span class="badge ok">泳友实测</span>
+    </div>
+    <div class="training-tabs" id="trainingTabs" role="tablist" aria-label="训练类型">
+      <button class="training-tab active" data-filter="featured" role="tab" aria-selected="true">精选</button>
+      <button class="training-tab" data-filter="two" role="tab" aria-selected="false">二次腿</button>
+      <button class="training-tab" data-filter="four" role="tab" aria-selected="false">四次腿</button>
+      <button class="training-tab" data-filter="switch" role="tab" aria-selected="false">2→4→6</button>
+    </div>
+    <div class="training-grid" id="trainingTracks"><div class="empty">正在加载训练歌单…</div></div>
+    <div class="training-notice" id="trainingNotice">只提供检索词，不随 App 分发歌曲音频。</div>
   </div>
 
   <div class="card" id="resultsCard" style="display:none">
@@ -282,9 +343,20 @@ async function api(path, opts) {
   if (!res.ok) {
     let detail = res.statusText;
     try { detail = (await res.json()).detail || detail; } catch {}
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
+}
+
+function showApiError(error, prefix = "失败:") {
+  if (error.status === 401) {
+    setVip(false, "expired");
+    toast(error.message || "QQ 音乐登录已过期，请重新登录");
+    return;
+  }
+  toast(prefix + error.message);
 }
 
 function play(url, title, rowEl) {
@@ -326,6 +398,7 @@ function play(url, title, rowEl) {
 
 // ---------- 状态轮询 ----------
 let deviceMounted = false;
+let lastAuthState = null;
 async function refreshStatus() {
   try {
     const st = await api("/api/status");
@@ -336,19 +409,29 @@ async function refreshStatus() {
       ? `已连接 · 剩余 ${fmtSize(st.device.freeBytes)}`
       : "耳机未连接(USB)";
     if (on !== deviceMounted) { deviceMounted = on; refreshLibrary(); refreshDownloads(); renderResults(); }
-    setVip(st.vip);
+    const previousAuthState = lastAuthState;
+    setVip(st.vip, st.authState);
+    if (st.authState === "expired" && previousAuthState !== "expired") {
+      toast("QQ 音乐登录已过期，请重新登录");
+    }
   } catch {}
 }
 
 // ---------- QQ 音乐登录 ----------
 const tauri = window.__TAURI__?.core;
 let loginPolling = false;
-function setVip(on) {
+function setVip(on, state = on ? "valid" : "logged_out") {
+  lastAuthState = state;
   if (loginPolling) return; // 登录中,别覆盖提示
   $("vipPill").classList.toggle("on", on);
-  $("vipText").textContent = on ? "已登录 QQ 音乐" : "未登录 · 仅 60 秒试听";
+  $("vipPill").classList.toggle("expired", state === "expired");
+  $("vipText").textContent = state === "expired"
+    ? "登录已过期"
+    : state === "unknown"
+      ? "登录状态待验证"
+      : on ? "已登录 QQ 音乐" : "未登录 · 仅 60 秒试听";
   const btn = $("vipBtn");
-  btn.textContent = on ? "退出" : "登录";
+  btn.textContent = on ? "退出" : state === "expired" ? "重新登录" : "登录";
   btn.disabled = false;
   btn.dataset.act = on ? "logout" : "login";
 }
@@ -369,9 +452,20 @@ async function startLogin() {
     try { cookies = await tauri.invoke("check_qq_login"); }
     catch { break; } // 窗口被关掉了
     if (cookies) {
-      await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cookies }) });
+      let login;
+      try {
+        login = await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cookies }) });
+      } catch (e) {
+        loginPolling = false;
+        try { await tauri.invoke("close_qq_login"); } catch {}
+        setVip(false, e.status === 401 ? "expired" : "logged_out");
+        showApiError(e, "登录失败:");
+        return;
+      }
       loginPolling = false;
-      toast("登录成功,现在可以下载完整歌曲了");
+      try { await tauri.invoke("close_qq_login"); } catch {}
+      setVip(login.vip, login.authState);
+      toast(login.authState === "unknown" ? "登录信息已保存，联网后会自动验证" : "登录成功,现在可以下载完整歌曲了");
       refreshStatus();
       return;
     }
@@ -393,18 +487,82 @@ $("vipBtn").addEventListener("click", async () => {
 });
 
 // ---------- 搜索 ----------
-async function doSearch() {
-  const q = $("q").value.trim();
-  if (!q) return;
+async function doSearch(queryOverride) {
+  const q = typeof queryOverride === "string" ? queryOverride.trim() : $("q").value.trim();
+  if (!q || doSearch.busy) return;
+  doSearch.busy = true;
+  $("q").value = q;
   const btn = $("searchBtn"); btn.disabled = true; btn.textContent = "搜索中…";
+  $("trainingTracks").querySelectorAll("button[data-act=search]").forEach((button) => { button.disabled = true; });
   showSearchLoading(q);
   try {
     const data = await api("/api/search?q=" + encodeURIComponent(q));
     lastResults = data.results;
     renderResults();
-  } catch (e) { $("results").innerHTML = '<div class="empty">搜索失败:' + esc(e.message) + '</div>'; }
-  btn.disabled = false; btn.textContent = "搜索";
+  } catch (e) {
+    if (e.status === 401) showApiError(e);
+    $("results").innerHTML = '<div class="empty">搜索失败:' + esc(e.message) + '</div>';
+  }
+  finally {
+    btn.disabled = false; btn.textContent = "搜索";
+    $("trainingTracks").querySelectorAll("button[data-act=search]").forEach((button) => { button.disabled = false; });
+    doSearch.busy = false;
+  }
 }
+
+// ---------- 节奏训练推荐 ----------
+let trainingTracks = [];
+let trainingFilter = "featured";
+
+function renderTraining() {
+  const visible = trainingFilter === "featured"
+    ? trainingTracks.filter((track) => track.featured)
+    : trainingTracks.filter((track) => track.patterns.includes(trainingFilter));
+  $("trainingTabs").querySelectorAll(".training-tab").forEach((tab) => {
+    const active = tab.dataset.filter === trainingFilter;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  $("trainingTracks").innerHTML = visible.length ? visible.map((track) => `
+    <div class="training-track" data-id="${esc(track.id)}">
+      <div class="training-track-top">
+        <span class="training-mode">${esc(track.patternLabel)}</span>
+        <span class="badge">${esc(track.rhythm)}</span>
+      </div>
+      <div class="training-title">${esc(track.title)}</div>
+      <div class="training-artist">${esc(track.artist)}</div>
+      <div class="training-use">${esc(track.use)}</div>
+      <button class="btn primary" data-act="search">搜索这首</button>
+    </div>`).join("") : '<div class="empty">这个分类还没有推荐曲目</div>';
+}
+
+async function refreshTraining() {
+  try {
+    const data = await api("/api/training");
+    trainingTracks = data.tracks;
+    $("trainingNotice").textContent = data.notice + " 曲目只提供检索词，不随 App 分发音频。";
+    renderTraining();
+  } catch {
+    $("trainingCard").style.display = "none";
+  }
+}
+
+$("trainingTabs").addEventListener("click", (ev) => {
+  const tab = ev.target.closest(".training-tab");
+  if (!tab) return;
+  trainingFilter = tab.dataset.filter;
+  renderTraining();
+});
+
+$("trainingTracks").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-act=search]");
+  if (!btn) return;
+  const id = ev.target.closest(".training-track").dataset.id;
+  const track = trainingTracks.find((candidate) => candidate.id === id);
+  if (!track) return;
+  doSearch(track.searchQuery);
+  $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 function showSearchLoading(q) {
   $("resultsCard").style.display = "";
@@ -465,12 +623,13 @@ $("results").addEventListener("click", async (ev) => {
       const f = await fetchSong(id, btn);
       if (!deviceMounted) { toast("已下载。耳机还没插 USB,插上后在左下角一键导入"); refreshDownloads(); return; }
       btn.classList.add("busy");
-      try { await api("/api/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: f.name})}); }
+      let imported;
+      try { imported = await api("/api/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: f.name})}); }
       finally { btn.classList.remove("busy"); }
-      toast("已导入耳机:" + f.name);
+      toast("已导入耳机:" + imported.name);
       refreshDownloads(); refreshLibrary();
     }
-  } catch (e) { toast("失败:" + e.message); }
+  } catch (e) { showApiError(e); }
 });
 
 // ---------- 本地已下载 ----------
@@ -498,9 +657,10 @@ $("downloads").addEventListener("click", async (ev) => {
     if (btn.dataset.act === "play") play(row.dataset.url, name, row);
     else if (btn.dataset.act === "import") {
       btn.classList.add("busy");
-      try { await api("/api/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})}); }
+      let imported;
+      try { imported = await api("/api/import", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})}); }
       finally { btn.classList.remove("busy"); }
-      toast("已导入耳机:" + name);
+      toast("已导入耳机:" + imported.name);
       refreshDownloads(); refreshLibrary();
     } else if (btn.dataset.act === "del") {
       if (!await confirmDialog(`从本地删除「${name}」?`)) return;
@@ -576,7 +736,7 @@ async function boot() {
       const r = await fetch(BASE + "/api/status", { cache: "no-store" });
       if (r.ok) {
         $("boot").remove();
-        refreshStatus(); refreshDownloads(); refreshLibrary();
+        refreshStatus(); refreshTraining(); refreshDownloads(); refreshLibrary();
         setInterval(refreshStatus, 4000);
         return;
       }

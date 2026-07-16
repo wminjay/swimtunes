@@ -40,7 +40,9 @@ jobs:
         # --collect-all picks it up from site-packages (no local checkout).
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi "uvicorn[standard]" pyinstaller "musicdl==2.12.5"
+          pip install fastapi "uvicorn[standard]" pyinstaller "av>=17,<18" "requests>=2.32,<3" "musicdl==2.12.5"
+          python_bin="$(command -v python)"
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin "$python_bin" -m unittest discover -s tests -v
           pyinstaller --onedir --name swimtunes-backend \
             --collect-all musicdl \
             --add-data "$GITHUB_WORKSPACE/web:static" \

@@ -25,16 +25,27 @@ fn open_qq_login(app: tauri::AppHandle) -> Result<(), String> {
     if app.get_webview_window("qqlogin").is_some() {
         return Ok(());
     }
-    WebviewWindowBuilder::new(
+    let qq_url: tauri::Url = QQ_URL.parse().map_err(|e| format!("{e}"))?;
+    let blank_url: tauri::Url = "about:blank".parse().map_err(|e| format!("{e}"))?;
+    let win = WebviewWindowBuilder::new(
         &app,
         "qqlogin",
-        WebviewUrl::External(QQ_URL.parse().map_err(|e| format!("{e}"))?),
+        WebviewUrl::External(blank_url),
     )
     .title("登录 QQ 音乐 — 扫码后可下载完整歌曲")
     .inner_size(1000.0, 720.0)
     .center()
     .build()
     .map_err(|e| e.to_string())?;
+    // A revoked server session can leave marker cookies in WebKit. Starting a
+    // re-login with those markers would make the poller accept the stale login
+    // immediately, before the user has a chance to scan again.
+    if let Ok(cookies) = win.cookies_for_url(qq_url.clone()) {
+        for cookie in cookies {
+            let _ = win.delete_cookie(cookie);
+        }
+    }
+    win.navigate(qq_url).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -56,7 +67,6 @@ fn check_qq_login(app: tauri::AppHandle) -> Result<String, String> {
         .map(|c| format!("{}={}", c.name(), c.value()))
         .collect::<Vec<_>>()
         .join("; ");
-    let _ = win.close();
     Ok(cookie_str)
 }
 
