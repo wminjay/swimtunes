@@ -28,6 +28,7 @@ rm -rf dist/swimtunes-backend
 "$venv/bin/pyinstaller" --onedir --name swimtunes-backend \
   --collect-all musicdl --paths "$musicdl" \
   --add-data "$repo/web:static" \
+  --add-data "$repo/assets:assets" \
   --distpath dist --workpath build --specpath build \
   backend/server.py >/dev/null
 

@@ -161,7 +161,8 @@
   .training-title { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .training-artist { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .training-use { min-height: 38px; margin: 9px 0 12px; font-size: 12px; color: var(--muted); }
-  .training-track .btn { width: 100%; }
+  .training-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .training-actions .btn { flex: 1; min-width: 0; }
   .training-notice {
     padding: 11px 20px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px;
   }
@@ -242,18 +243,19 @@
     <div class="training-head">
       <div>
         <h2>节奏训练</h2>
-        <div class="training-intro">按腿频挑歌，点一下搜索可用音源</div>
+        <div class="training-intro">按腿频挑歌，内置原创可直接试听和导入</div>
       </div>
-      <span class="badge ok">泳友实测</span>
+      <span class="badge ok">原创 + 泳友参考</span>
     </div>
     <div class="training-tabs" id="trainingTabs" role="tablist" aria-label="训练类型">
       <button class="training-tab active" data-filter="featured" role="tab" aria-selected="true">精选</button>
       <button class="training-tab" data-filter="two" role="tab" aria-selected="false">二次腿</button>
       <button class="training-tab" data-filter="four" role="tab" aria-selected="false">四次腿</button>
+      <button class="training-tab" data-filter="six" role="tab" aria-selected="false">六次腿</button>
       <button class="training-tab" data-filter="switch" role="tab" aria-selected="false">2→4→6</button>
     </div>
     <div class="training-grid" id="trainingTracks"><div class="empty">正在加载训练歌单…</div></div>
-    <div class="training-notice" id="trainingNotice">只提供检索词，不随 App 分发歌曲音频。</div>
+    <div class="training-notice" id="trainingNotice">内置曲为 SwimTunes 原创纯音乐；泳友参考曲仍通过音乐平台搜索。</div>
   </div>
 
   <div class="card" id="resultsCard" style="display:none">
@@ -408,7 +410,7 @@ async function refreshStatus() {
     $("deviceText").textContent = on
       ? `已连接 · 剩余 ${fmtSize(st.device.freeBytes)}`
       : "耳机未连接(USB)";
-    if (on !== deviceMounted) { deviceMounted = on; refreshLibrary(); refreshDownloads(); renderResults(); }
+    if (on !== deviceMounted) { deviceMounted = on; refreshLibrary(); refreshDownloads(); renderResults(); refreshTraining(); }
     const previousAuthState = lastAuthState;
     setVip(st.vip, st.authState);
     if (st.authState === "expired" && previousAuthState !== "expired") {
@@ -527,12 +529,20 @@ function renderTraining() {
     <div class="training-track" data-id="${esc(track.id)}">
       <div class="training-track-top">
         <span class="training-mode">${esc(track.patternLabel)}</span>
-        <span class="badge">${esc(track.rhythm)}</span>
+        <span>
+          ${track.bundled ? '<span class="badge ok">内置原创</span>' : ""}
+          <span class="badge">${esc(track.rhythm)}</span>
+        </span>
       </div>
       <div class="training-title">${esc(track.title)}</div>
-      <div class="training-artist">${esc(track.artist)}</div>
+      <div class="training-artist">${esc(track.artist)}${track.duration ? " · " + esc(track.duration) : ""}</div>
       <div class="training-use">${esc(track.use)}</div>
-      <button class="btn primary" data-act="search">搜索这首</button>
+      <div class="training-actions">
+        ${track.bundled
+          ? `<button class="btn" data-act="preview">试听</button>
+             <button class="btn primary" data-act="import" ${deviceMounted && !track.imported ? "" : "disabled"}>${track.imported ? "已导入" : "导入耳机"}</button>`
+          : '<button class="btn primary" data-act="search">搜索这首</button>'}
+      </div>
     </div>`).join("") : '<div class="empty">这个分类还没有推荐曲目</div>';
 }
 
@@ -540,7 +550,7 @@ async function refreshTraining() {
   try {
     const data = await api("/api/training");
     trainingTracks = data.tracks;
-    $("trainingNotice").textContent = data.notice + " 曲目只提供检索词，不随 App 分发音频。";
+    $("trainingNotice").textContent = data.notice + " 泳友参考曲只提供检索词，不随 App 分发音频。";
     renderTraining();
   } catch {
     $("trainingCard").style.display = "none";
@@ -555,13 +565,33 @@ $("trainingTabs").addEventListener("click", (ev) => {
 });
 
 $("trainingTracks").addEventListener("click", (ev) => {
-  const btn = ev.target.closest("button[data-act=search]");
+  const btn = ev.target.closest("button[data-act]");
   if (!btn) return;
-  const id = ev.target.closest(".training-track").dataset.id;
+  const card = ev.target.closest(".training-track");
+  const id = card.dataset.id;
   const track = trainingTracks.find((candidate) => candidate.id === id);
   if (!track) return;
-  doSearch(track.searchQuery);
-  $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (btn.dataset.act === "preview") {
+    play(track.audioUrl, `${track.title} · ${track.patternLabel}次腿`);
+    return;
+  }
+  if (btn.dataset.act === "import") {
+    if (!deviceMounted || track.imported) return;
+    btn.classList.add("busy"); btn.disabled = true;
+    api(`/api/training/${encodeURIComponent(track.id)}/import`, { method: "POST" })
+      .then((result) => {
+        track.imported = true;
+        toast("已导入耳机:" + result.name);
+        renderTraining(); refreshLibrary();
+      })
+      .catch((error) => { showApiError(error); renderTraining(); })
+      .finally(() => btn.classList.remove("busy"));
+    return;
+  }
+  if (btn.dataset.act === "search" && track.searchQuery) {
+    doSearch(track.searchQuery);
+    $("resultsCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 });
 
 function showSearchLoading(q) {

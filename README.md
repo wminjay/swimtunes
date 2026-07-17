@@ -10,7 +10,8 @@
 ## 安装
 
 从 [Releases](../../releases) 下载最新的 `SwimTunes_*.dmg`(Apple Silicon /
-arm64),打开后把 SwimTunes 拖进「应用程序」。
+arm64),打开后把 SwimTunes 拖进「应用程序」。Release 同时提供 `.sha256`
+文件，可用 `shasum -a 256 -c SwimTunes_*.dmg.sha256` 校验下载完整性。
 
 首次打开会提示 **「Apple 无法验证…是否包含恶意软件」**——因为 DMG 是 ad-hoc
 签名、未做 Apple 公证(需要 $99/年的 Apple 开发者账号)。**这一步必做一次**,
@@ -32,7 +33,7 @@ arm64),打开后把 SwimTunes 拖进「应用程序」。
 打一个版本 tag 即自动构建 DMG 并挂到 Release:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
 GitHub Actions(`.github/workflows/release.yml`,macos-14 runner)会冻结
@@ -44,11 +45,13 @@ Python 后端、用 Tauri 打出 DMG、上传到对应 Release。也可在 Actio
 SwimTunes.app
 ├── Tauri 壳(Rust, ~10MB):窗口 + 生命周期管理
 ├── sidecar:PyInstaller 冻结的 FastAPI 后端(内含 musicdl)
-└── web/:单文件前端(壳内 WebView 加载 http://127.0.0.1:8329)
+└── web/:单文件前端(壳内 WebView 从 tauri:// 本地源加载)
 ```
 
 - `backend/server.py` — FastAPI:搜索/下载(musicdl)、USB 设备检测、
   qqmusic/ 导入与曲库管理、弹出
+- `assets/training/` — 三首随 App 分发的 SwimTunes 原创纯音乐
+- `scripts/generate_*training*.py` — 原创训练曲的离线合成与编曲工具
 - `web/index.html` — 全部 UI(零依赖单文件,明暗自适应)
 - `web-shell/` — 壳的启动页(轮询后端就绪后跳转)
 - `src-tauri/` — 壳工程;sidecar 声明在 `tauri.conf.json` 的 `externalBin`
@@ -57,10 +60,11 @@ SwimTunes.app
 导入前会用 App 内置的 PyAV 校验音频:耳机不支持的 OGG/Opus 等有损格式
 转为 320 kbps MP3,不支持的无损格式转为 FLAC;转码失败时禁止复制到耳机。
 
-首页的「节奏训练」提供二次腿、四次腿和 2→4→6 切换训练的曲目提示。
-推荐项只包含歌名、训练标签和来源链接;点击后仍走普通音乐搜索,App 不内置、
-不从小红书抓取也不随安装包分发商业歌曲。腿数是完整划臂周期内的踢腿次数,
-不等于歌曲拍号,实际使用时仍需按个人划频试配。
+首页的「节奏训练」内置《长线》《巡航》《浪尖》三首 SwimTunes 原创纯音乐，
+分别用于二次腿、四次腿和六次腿训练，可直接试听并导入耳机。App 仍保留泳友
+参考曲的检索提示，但只保存歌名、训练标签和来源链接；不从小红书抓取，也不随
+安装包分发第三方商业歌曲。腿数是完整划臂周期内的踢腿次数，不等于歌曲拍号，
+实际使用时仍需按个人划频试配。
 
 QQ 音乐登录态会在启动时、后台每 60 秒以及搜索/下载前通过官方登录信息接口
 校验。确认过期后会删除失效 Cookie、重置音乐客户端并提示重新登录;网络超时
@@ -85,7 +89,7 @@ musicdl 检出(默认 `/Volumes/MBP-Dev/Projects/musicdl`,可用 `MUSICDL_PROJEC
 ## VIP cookies(下载完整歌曲;无则为 60 秒试听版)
 
 - 文件:`~/.config/shokzctl/qq_cookies.txt`,或环境变量 `QQ_MUSIC_COOKIES`
-- 规划中:app 内扫码登录 QQ 音乐,自动收取会话(WKWebView cookie store)
+- App 内可扫码登录 QQ 音乐并自动收取会话(WKWebView cookie store)
 
 ## 已知边界
 

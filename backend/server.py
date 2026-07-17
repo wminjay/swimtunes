@@ -34,6 +34,12 @@ DEVICE_MUSIC_SUBDIR = "qqmusic"
 COOKIES_FILE = Path.home() / ".config" / "shokzctl" / "qq_cookies.txt"
 QQ_LOGIN_INFO_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg"
 AUTH_CHECK_INTERVAL_SECONDS = 60.0
+_assets_candidates = [
+    Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "assets",
+    Path(__file__).parent.parent / "assets",
+]
+ASSETS_DIR = next((path for path in _assets_candidates if path.is_dir()), _assets_candidates[0])
+TRAINING_AUDIO_DIR = ASSETS_DIR / "training"
 # Formats the OpenSwim Pro 2 can play. Unsupported lossy audio (notably the OGG
 # that QQ often returns) is transcoded to MP3; unsupported lossless audio is
 # transcoded to FLAC. PyAV is bundled with musicdl, so conversion does not rely
@@ -59,6 +65,45 @@ MP3_SAMPLE_RATES = (8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_10
 # track, so licensing and account rules stay exactly the same as normal search.
 TRAINING_TRACKS = (
     {
+        "id": "swimtunes-longline",
+        "title": "长线",
+        "artist": "SwimTunes",
+        "patterns": ["two"],
+        "patternLabel": "2",
+        "rhythm": "96 BPM · 梦幻流行",
+        "use": "二次腿长距离与伸展训练",
+        "featured": True,
+        "audioFile": "swimtunes-2-beat-longline.mp3",
+        "fileName": "SwimTunes - 长线（二次腿）.mp3",
+        "duration": "1:55",
+    },
+    {
+        "id": "swimtunes-cruise",
+        "title": "巡航",
+        "artist": "SwimTunes",
+        "patterns": ["four"],
+        "patternLabel": "4",
+        "rhythm": "116 BPM · 明亮流行",
+        "use": "四次腿稳定配合与巡航训练",
+        "featured": True,
+        "audioFile": "swimtunes-4-beat-cruise.mp3",
+        "fileName": "SwimTunes - 巡航（四次腿）.mp3",
+        "duration": "2:06",
+    },
+    {
+        "id": "swimtunes-surge",
+        "title": "浪尖",
+        "artist": "SwimTunes",
+        "patterns": ["six"],
+        "patternLabel": "6",
+        "rhythm": "128 BPM · 推进流行",
+        "use": "六次腿连续推进与加速训练",
+        "featured": True,
+        "audioFile": "swimtunes-6-beat-surge.mp3",
+        "fileName": "SwimTunes - 浪尖（六次腿）.mp3",
+        "duration": "1:55",
+    },
+    {
         "id": "next-second",
         "title": "下一秒",
         "artist": "张碧晨",
@@ -67,7 +112,7 @@ TRAINING_TRACKS = (
         "patternLabel": "2·4·6",
         "rhythm": "三拍律动",
         "use": "二次、四次、六次腿切换训练",
-        "featured": True,
+        "featured": False,
         "sourceUrl": "https://www.xiaohongshu.com/explore/68bed838000000001c00589b",
     },
     {
@@ -79,7 +124,7 @@ TRAINING_TRACKS = (
         "patternLabel": "4",
         "rhythm": "稳定重拍",
         "use": "四次腿配合练习",
-        "featured": True,
+        "featured": False,
         "sourceUrl": "https://www.xiaohongshu.com/explore/6976f2d7000000001a02fdd3",
     },
     {
@@ -115,7 +160,7 @@ TRAINING_TRACKS = (
         "patternLabel": "2",
         "rhythm": "圆舞曲",
         "use": "长距离二次腿",
-        "featured": True,
+        "featured": False,
         "sourceUrl": "https://www.xiaohongshu.com/explore/6a13ce7100000000370341a0",
     },
     {
@@ -517,14 +562,49 @@ def api_status():
     }
 
 
+def bundled_training_track(track_id: str) -> dict:
+    track = next((item for item in TRAINING_TRACKS if item["id"] == track_id), None)
+    if track is None or not track.get("audioFile"):
+        raise HTTPException(404, "没有这首内置训练曲")
+    return track
+
+
+def bundled_training_audio_path(track: dict) -> Path:
+    path = TRAINING_AUDIO_DIR / track["audioFile"]
+    if path.parent != TRAINING_AUDIO_DIR or not path.is_file():
+        raise HTTPException(500, f"内置训练曲缺失: {track['title']}")
+    return path
+
+
 @app.get("/api/training")
 def api_training():
-    """Return rhythm-tagged search hints without distributing any audio."""
+    """Return built-in original tracks alongside external search hints."""
+    library = library_names()
+    tracks = []
+    for source in TRAINING_TRACKS:
+        item = {key: value for key, value in source.items() if key != "audioFile"}
+        bundled = bool(source.get("audioFile"))
+        item["bundled"] = bundled
+        if bundled:
+            item["audioUrl"] = f"/api/training/{quote(source['id'])}/audio"
+            item["imported"] = source["fileName"] in library
+        tracks.append(item)
     return {
-        "tracks": TRAINING_TRACKS,
-        "bundledAudio": False,
-        "notice": "腿数是每个完整划臂周期的踢腿次数，不等于歌曲拍号；请按自己的划频试配。",
+        "tracks": tracks,
+        "bundledAudio": True,
+        "notice": "腿数是每个完整划臂周期的踢腿次数，不等于歌曲拍号；内置曲为 SwimTunes 原创纯音乐。",
     }
+
+
+@app.get("/api/training/{track_id}/audio")
+def api_training_audio(track_id: str):
+    track = bundled_training_track(track_id)
+    return FileResponse(
+        bundled_training_audio_path(track),
+        media_type="audio/mpeg",
+        filename=track["fileName"],
+        content_disposition_type="inline",
+    )
 
 
 class LoginRequest(BaseModel):
@@ -724,18 +804,18 @@ def clean_appledouble(directory: Path):
             p.unlink(missing_ok=True)
 
 
-@app.post("/api/import")
-def api_import(req: ImportRequest):
+def import_audio_file(source: Path, target_name: str | None = None) -> dict:
     root = device_root()
     if root is None:
         raise HTTPException(409, "耳机未通过 USB 连接")
-    source = DOWNLOADS_DIR / req.name
-    if source.parent != DOWNLOADS_DIR or not source.is_file():
-        raise HTTPException(404, "本地文件不存在")
     source = compatible_audio_or_http_error(source)
     music_dir = root / DEVICE_MUSIC_SUBDIR
-    target = music_dir / source.name
-    free = os.statvfs(root).f_bavail * os.statvfs(root).f_frsize
+    music_dir.mkdir(exist_ok=True)
+    target = music_dir / (target_name or source.name)
+    if target.parent != music_dir:
+        raise HTTPException(400, "无效的目标文件名")
+    stat = os.statvfs(root)
+    free = stat.f_bavail * stat.f_frsize
     if source.stat().st_size > free:
         raise HTTPException(507, "耳机剩余空间不足")
     # copy (not copy2): copy2 preserves xattrs, which makes macOS write a `._`
@@ -743,7 +823,21 @@ def api_import(req: ImportRequest):
     # then show as a phantom song.
     shutil.copy(source, target)
     clean_appledouble(music_dir)
-    return {"ok": True, "name": source.name}
+    return {"ok": True, "name": target.name}
+
+
+@app.post("/api/import")
+def api_import(req: ImportRequest):
+    source = DOWNLOADS_DIR / req.name
+    if source.parent != DOWNLOADS_DIR or not source.is_file():
+        raise HTTPException(404, "本地文件不存在")
+    return import_audio_file(source)
+
+
+@app.post("/api/training/{track_id}/import")
+def api_import_training(track_id: str):
+    track = bundled_training_track(track_id)
+    return import_audio_file(bundled_training_audio_path(track), track["fileName"])
 
 
 @app.delete("/api/library")
